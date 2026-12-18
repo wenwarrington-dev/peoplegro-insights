@@ -805,10 +805,24 @@ function ReportsTab({ a, email }: any) {
     ["individual", "Your I-OPT Individual Analysis Report", "Your full I-OPT report from PCI, the one PeopleGro walked you through in your session."],
     ["change", "Your Change Management Report", "How your processing style shows up in change, from PCI."],
   ];
+  // Show only the reports this person has: check each file once when the tab opens.
+  const [has, setHas] = useState<Record<string, boolean> | null>(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all(reports.map(async ([kind]) => {
+      const { data, error } = await supabase.storage.from("reports").createSignedUrl(email + "-" + kind + ".pdf", 60);
+      return [kind, !error && !!data?.signedUrl] as [string, boolean];
+    })).then(r => { if (live) setHas(Object.fromEntries(r)); });
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [email]);
+  const shown = reports.filter(([kind]) => has && has[kind]);
   return (
     <div style={col(14)}>
       <b style={{ fontSize: 20, color: C.ink }}>Reports</b>
-      {reports.map(([kind, title, desc]) => (
+      {!has && <span style={{ fontSize: 13, color: C.sub }}>Checking for your reports…</span>}
+      {has && shown.length === 0 && <span style={{ fontSize: 13, lineHeight: 1.55, color: C.sub }}>Your reports aren't available here yet. Please reach out to your PeopleGro facilitator.</span>}
+      {shown.map(([kind, title, desc]) => (
         <div key={kind} style={{ border: "2px solid " + C.line, borderRadius: 16, padding: 18, ...col(10) }}>
           <b style={{ fontSize: 16 }}>{title}</b>
           <span style={{ fontSize: 13, lineHeight: 1.55, color: C.sub }}>{desc}</span>
