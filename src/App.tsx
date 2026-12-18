@@ -172,6 +172,8 @@ const STUCK: [string, string, string[]][] = [
 
 type Res = { id: string; t: string; kind: string; group?: string; d: string; imgs?: { src: string; alt: string }[]; videos?: { id: string; title: string; note?: string }[]; paras?: string[]; list?: string[]; after?: string[]; links?: { href: string; text: string }[] };
 const RESOURCES: Res[] = [
+  { id: "tour", group: "Getting started", t: "How to Use PeopleGro Insights", kind: "Video", d: "A 4-minute tour of the app and where to find everything.",
+    videos: [{ id: "1256262985?h=2d95820cdd", title: "PeopleGro Insights tour" }] },
   { id: "recap-intro", group: "Class recaps", t: "Intro to I-OPT", kind: "Class recap", d: "The PeopleGro Model, friction, perception, and the four I-OPT styles.",
     paras: ["A quick refresher on the Intro class."],
     list: ["The PeopleGro Model: how matters. Self-awareness and self-management elevate everything else, which is why they sit at the center of the lotus.", "Silos and friction are natural. The goal is to embrace, reduce, and manage friction through learning, not to eliminate it.", "We perceive things differently, and at different speeds. Our emotional state affects how we perceive, all the time. So do sleep, hydration, nutrition, movement, and mindful practice.", "The Jackalope: someone who shows up with wisdom, courage, and compassion. Everyone can be one, and everyone sometimes needs one.", "Communication: you're 100% responsible for your content, your nonverbals, your reaction, and noticing feedback.", "The four I-OPT styles, RS, LP, HA, and RI, each with its own gift to the team.", "We judge ourselves by our intent and others by their behavior, and that gap affects trust."],
@@ -219,8 +221,10 @@ const RESOURCES: Res[] = [
 // ---------------------------------------------------------------------------
 // Profile logic (rules confirmed with PeopleGro and PCI)
 // ---------------------------------------------------------------------------
-function analyze(sc: Record<Code, number>) {
-  const sorted = ORDER.slice().sort((a, b) => sc[b] - sc[a]);
+function analyze(sc: Record<Code, number>, prefer: string[] = []) {
+  // When scores tie, follow the order in the person's PCI report (their primary, then secondary style).
+  const rank = (c: Code) => { const i = prefer.indexOf(c); return i < 0 ? 9 : i; };
+  const sorted = ORDER.slice().sort((a, b) => (sc[b] - sc[a]) || (rank(a) - rank(b)));
   const [top, second, third] = sorted;
   const [s1, s2] = sorted.map(c => sc[c]);
   let pattern = PAT[top + "+" + second] || "No single pattern";
@@ -954,7 +958,7 @@ export default function App() {
   if (me === null) return <Message title="No profile yet" body={"We couldn't find an I-OPT profile for " + email + ". If you've taken the assessment, please contact your PeopleGro facilitator to get it added."} onSignOut={signOut} />;
 
   const sc: Record<Code, number> = { RS: Number(me!.rs), LP: Number(me!.lp), RI: Number(me!.ri), HA: Number(me!.ha) };
-  const a = analyze(sc);
+  const a = analyze(sc, [me!.dominant, me!.secondary]);
   const goTap = () => { setTab("Working With"); setWwView("tap"); };
 
   return shell(
